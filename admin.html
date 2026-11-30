@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b3a"><title>प्रशासक प्रवेश | श्री स्वामी कृषी केंद्र</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f8f1;color:#173c28;font-family:"Noto Sans Devanagari","Mangal",system-ui,sans-serif;line-height:1.6}.wrap{width:min(620px,92%);margin:38px auto}.head{text-align:center;margin-bottom:22px}.logo{font-size:42px}.head h1{margin:4px 0;color:#14532d}.card{background:white;border:1px solid #dfebdc;border-radius:20px;padding:24px;box-shadow:0 12px 35px #173c2412;margin:16px 0}h2{font-size:20px;margin:0 0 14px}label{display:block;font-weight:700;margin:13px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #cfddce;border-radius:10px;font:inherit}textarea{min-height:90px;resize:vertical}button,.back{display:inline-block;border:0;border-radius:10px;background:#176b3a;color:white;padding:12px 17px;font:inherit;font-weight:800;cursor:pointer;margin-top:14px;text-decoration:none}button.secondary{background:#edf5eb;color:#14532d}.hint,.status{font-size:14px;color:#647568}.status{padding:10px;border-radius:9px;background:#f1f7ef;margin-top:12px}.hidden{display:none}.preview{width:100%;max-height:230px;object-fit:cover;border-radius:12px;margin-top:12px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1}
+</style>
+</head>
+<body><main class="wrap">
+<div class="head"><div class="logo">🌾🚜</div><h1>श्री स्वामी कृषी केंद्र</h1><div>वेबसाइट व्यवस्थापन</div></div>
+<section class="card" id="loginCard"><h2>प्रशासक प्रवेश</h2><label for="email">ई-मेल</label><input id="email" type="email" autocomplete="username" placeholder="प्रशासक ई-मेल"><label for="password">पासवर्ड</label><input id="password" type="password" autocomplete="current-password" placeholder="पासवर्ड"><button id="loginBtn">प्रवेश करा</button><div class="status" id="loginStatus">फक्त अधिकृत प्रशासकच प्रवेश करू शकतात.</div></section>
+<section class="card hidden" id="editor"><div class="row" style="justify-content:space-between;align-items:center"><h2>मुख्यपृष्ठ संपादन</h2><button class="secondary" id="logoutBtn">बाहेर पडा</button></div>
+<label for="tagline">मुख्य घोषवाक्य</label><textarea id="tagline"></textarea>
+<label for="banner">मुख्यपृष्ठावरील छायाचित्र बदला</label><input id="banner" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">JPG, PNG किंवा WebP. कमाल आकार ५ MB.</p><img id="preview" class="preview hidden" alt="निवडलेल्या छायाचित्राचे पूर्वदृश्य">
+<button id="saveBtn">बदल जतन करा</button><div class="status" id="saveStatus">बदल जतन केल्यानंतर मुख्यपृष्ठावर दिसतील.</div>
+</section><a class="back" href="./">मुख्यपृष्ठावर परत जा</a>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id);let client=null,session=null;
+function status(id,msg){$(id).textContent=msg}
+function setup(){if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_ANON_KEY||window.SUPABASE_URL.includes("PASTE_")||window.SUPABASE_ANON_KEY.includes("PASTE_")){status("loginStatus","प्रणाली सुरू करण्यासाठी Supabase प्रकल्पाची माहिती जोडणे बाकी आहे.");return false}client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);return true}
+async function loadSettings(){const {data,error}=await client.from("site_settings").select("*").eq("id",1).single();if(error){status("saveStatus","माहिती वाचता आली नाही: "+error.message);return} $("tagline").value=data.tagline||"";if(data.hero_image_url){$("preview").src=data.hero_image_url;$("preview").classList.remove("hidden")}}
+async function verify(user){const {data,error}=await client.from("site_admins").select("user_id").eq("user_id",user.id).maybeSingle();if(error||!data){await client.auth.signOut();status("loginStatus","या खात्याला संपादनाची परवानगी नाही.");return}session=user;$("loginCard").classList.add("hidden");$("editor").classList.remove("hidden");await loadSettings()}
+$("loginBtn").addEventListener("click",async()=>{if(!setup())return;status("loginStatus","प्रवेश तपासत आहोत...");const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){status("loginStatus","प्रवेश झाला नाही. ई-मेल व पासवर्ड तपासा.");return}await verify(data.user)});
+$("logoutBtn").addEventListener("click",async()=>{await client.auth.signOut();location.reload()});
+$("banner").addEventListener("change",()=>{const f=$("banner").files[0];if(!f)return;if(f.size>5*1024*1024){status("saveStatus","छायाचित्र ५ MB पेक्षा लहान निवडा.");$("banner").value="";return} $("preview").src=URL.createObjectURL(f);$("preview").classList.remove("hidden")});
+$("saveBtn").addEventListener("click",async()=>{if(!session)return;status("saveStatus","बदल जतन होत आहेत...");let imageUrl;const file=$("banner").files[0];if(file){const ext=file.name.split(".").pop().toLowerCase();const path="banner-"+Date.now()+"."+ext;const {error:upErr}=await client.storage.from("site-images").upload(path,file,{upsert:true,contentType:file.type});if(upErr){status("saveStatus","छायाचित्र अपलोड झाले नाही: "+upErr.message);return}imageUrl=client.storage.from("site-images").getPublicUrl(path).data.publicUrl}
+const update={tagline:$("tagline").value.trim(),updated_at:new Date().toISOString()};if(imageUrl)update.hero_image_url=imageUrl;const {error}=await client.from("site_settings").update(update).eq("id",1);if(error){status("saveStatus","बदल जतन झाले नाहीत: "+error.message);return}$("banner").value="";status("saveStatus","बदल यशस्वीरीत्या जतन झाले. मुख्यपृष्ठ पुन्हा उघडा.")});
+</script></body></html>
